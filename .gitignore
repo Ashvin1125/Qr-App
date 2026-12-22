@@ -1,0 +1,28 @@
+# Dependencies & builds
+node_modules/
+dist/
+*.log
+
+# Runtime local data & env
+data/
+.env
+.env.*
+!.env.example
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Android / Gradle generated artifacts
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/captures/
+android/.idea/
+*.keystore
+*.jks
+*.apk
+*.aab

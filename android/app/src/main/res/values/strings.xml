@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Tepexia SheetFlow</string>
+    <string name="title_activity_main">Tepexia SheetFlow</string>
+    <string name="package_name">com.tepexia.sheetflow</string>
+    <string name="custom_url_scheme">com.tepexia.sheetflow</string>
+</resources>
