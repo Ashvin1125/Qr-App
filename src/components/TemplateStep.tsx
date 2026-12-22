@@ -45,6 +45,17 @@ const DEFAULT_SLOT: QrSlot = {
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
+type DragMode = 'move' | 'nw' | 'ne' | 'sw' | 'se' | 'n' | 's' | 'e' | 'w';
+
+interface DragState {
+  mode: DragMode;
+  startX: number;
+  startY: number;
+  orig: QrSlot;
+}
+
+const MIN_SLOT_SIZE = 0.08;
+
 export function TemplateStep({
   unit,
   templates,
@@ -58,7 +69,8 @@ export function TemplateStep({
 }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<{ startX: number; startY: number; slotX: number; slotY: number } | null>(null);
+  const dragRef = useRef<DragState | null>(null);
+  const [dragging, setDragging] = useState(false);
 
   const [name, setName] = useState(activeTemplate?.name ?? 'Tepexia 3-in-1 Card');
   const [imageDataUrl, setImageDataUrl] = useState(activeTemplate?.imageDataUrl ?? '');
@@ -145,22 +157,56 @@ export function TemplateStep({
     });
   };
 
-  const onPointerDown = (e: React.PointerEvent) => {
+  const startDrag = (mode: DragMode) => (e: React.PointerEvent) => {
     e.preventDefault();
+    e.stopPropagation();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    dragRef.current = { startX: e.clientX, startY: e.clientY, slotX: qrSlot.x, slotY: qrSlot.y };
+    dragRef.current = {
+      mode,
+      startX: e.clientX,
+      startY: e.clientY,
+      orig: { ...qrSlot },
+    };
+    setDragging(true);
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
-    if (!dragRef.current || !stageRef.current) return;
+    const drag = dragRef.current;
+    if (!drag || !stageRef.current) return;
     const rect = stageRef.current.getBoundingClientRect();
-    const dx = (e.clientX - dragRef.current.startX) / rect.width;
-    const dy = (e.clientY - dragRef.current.startY) / rect.height;
-    updateSlot({ x: dragRef.current.slotX + dx, y: dragRef.current.slotY + dy });
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    const dx = (e.clientX - drag.startX) / rect.width;
+    const dy = (e.clientY - drag.startY) / rect.height;
+    const { orig, mode } = drag;
+
+    if (mode === 'move') {
+      updateSlot({ x: orig.x + dx, y: orig.y + dy });
+      return;
+    }
+
+    let left = orig.x;
+    let right = orig.x + orig.width;
+    let top = orig.y;
+    let bottom = orig.y + orig.height;
+
+    if (mode.includes('w')) left = clamp(orig.x + dx, 0, right - MIN_SLOT_SIZE);
+    if (mode.includes('e')) right = clamp(orig.x + orig.width + dx, left + MIN_SLOT_SIZE, 1);
+    if (mode.includes('n')) top = clamp(orig.y + dy, 0, bottom - MIN_SLOT_SIZE);
+    if (mode.includes('s')) bottom = clamp(orig.y + orig.height + dy, top + MIN_SLOT_SIZE, 1);
+
+    setQrSlot((prev) => ({
+      ...prev,
+      x: Math.round(left * 10000) / 10000,
+      y: Math.round(top * 10000) / 10000,
+      width: Math.round((right - left) * 10000) / 10000,
+      height: Math.round((bottom - top) * 10000) / 10000,
+    }));
   };
 
   const onPointerUp = () => {
     dragRef.current = null;
+    setDragging(false);
   };
 
   const handleSave = async (asNew: boolean) => {
@@ -287,23 +333,24 @@ export function TemplateStep({
             </button>
           ) : (
             <div className="space-y-3">
-              <div className="flex justify-center rounded-2xl bg-slate-100 p-3">
+              <div className="flex justify-center rounded-2xl bg-slate-100 p-4">
                 <div
                   ref={stageRef}
-                  className="relative max-h-[420px] w-full max-w-[380px] select-none overflow-hidden rounded-xl shadow-md ring-1 ring-slate-300"
+                  className="relative max-h-[420px] w-full max-w-[380px] select-none rounded-xl shadow-md ring-1 ring-slate-300"
                   style={{ aspectRatio: `${cardWidthMm} / ${cardHeightMm}` }}
                 >
                   <img
                     src={imageDataUrl}
                     alt="Card template"
-                    className="h-full w-full object-fill pointer-events-none"
+                    className="pointer-events-none h-full w-full rounded-xl object-fill"
                     draggable={false}
                   />
-                  {/* Draggable QR Slot Box */}
+                  {/* Draggable & touch-resizable QR Slot Box */}
                   <div
-                    onPointerDown={onPointerDown}
+                    onPointerDown={startDrag('move')}
                     onPointerMove={onPointerMove}
                     onPointerUp={onPointerUp}
+                    onPointerCancel={onPointerUp}
                     className="absolute flex cursor-grab touch-none items-center justify-center rounded-lg border-2 border-brand-700 bg-brand-700/20 shadow-sm active:cursor-grabbing"
                     style={{
                       left: `${qrSlot.x * 100}%`,
@@ -313,14 +360,67 @@ export function TemplateStep({
                     }}
                   >
                     <div
-                      className="flex h-full w-full items-center justify-center border border-dashed border-white/90 text-[10px] font-bold text-white drop-shadow"
+                      className="pointer-events-none flex h-full w-full items-center justify-center border border-dashed border-white/90 text-[10px] font-bold text-white drop-shadow"
                       style={{ margin: `${qrSlot.paddingPct}%` }}
                     >
                       QR
                     </div>
+
+                    {/* Live size badge while dragging or resizing */}
+                    {dragging && (
+                      <div className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900/90 px-2 py-0.5 text-[10px] font-bold text-white shadow">
+                        {Math.round(qrSlot.width * 100)}% × {Math.round(qrSlot.height * 100)}%
+                      </div>
+                    )}
+
+                    {/* 4 Corner touch-friendly resize handles (large 36px hit target) */}
+                    {([
+                      { mode: 'nw', pos: '-left-4 -top-4 cursor-nwse-resize', label: 'Resize top-left' },
+                      { mode: 'ne', pos: '-right-4 -top-4 cursor-nesw-resize', label: 'Resize top-right' },
+                      { mode: 'sw', pos: '-bottom-4 -left-4 cursor-nesw-resize', label: 'Resize bottom-left' },
+                      { mode: 'se', pos: '-bottom-4 -right-4 cursor-nwse-resize', label: 'Resize bottom-right' },
+                    ] as const).map((h) => (
+                      <button
+                        key={h.mode}
+                        type="button"
+                        aria-label={h.label}
+                        onPointerDown={startDrag(h.mode)}
+                        onPointerMove={onPointerMove}
+                        onPointerUp={onPointerUp}
+                        onPointerCancel={onPointerUp}
+                        className={`absolute flex h-9 w-9 touch-none items-center justify-center ${h.pos}`}
+                      >
+                        <span className="h-4 w-4 rounded-full border-2 border-brand-700 bg-white shadow-md" />
+                      </button>
+                    ))}
+
+                    {/* 4 Edge touch-friendly resize handles */}
+                    {([
+                      { mode: 'n', pos: '-top-3 left-1/2 -translate-x-1/2 h-6 w-10 cursor-ns-resize', bar: 'h-1.5 w-6' },
+                      { mode: 's', pos: '-bottom-3 left-1/2 -translate-x-1/2 h-6 w-10 cursor-ns-resize', bar: 'h-1.5 w-6' },
+                      { mode: 'w', pos: '-left-3 top-1/2 -translate-y-1/2 h-10 w-6 cursor-ew-resize', bar: 'h-6 w-1.5' },
+                      { mode: 'e', pos: '-right-3 top-1/2 -translate-y-1/2 h-10 w-6 cursor-ew-resize', bar: 'h-6 w-1.5' },
+                    ] as const).map((h) => (
+                      <button
+                        key={h.mode}
+                        type="button"
+                        aria-label={`Resize ${h.mode}`}
+                        onPointerDown={startDrag(h.mode)}
+                        onPointerMove={onPointerMove}
+                        onPointerUp={onPointerUp}
+                        onPointerCancel={onPointerUp}
+                        className={`absolute flex touch-none items-center justify-center ${h.pos}`}
+                      >
+                        <span className={`rounded-full border border-brand-700 bg-amber-300 shadow ${h.bar}`} />
+                      </button>
+                    ))}
                   </div>
                 </div>
               </div>
+
+              <p className="text-center text-[11px] font-medium text-slate-500">
+                Drag inside the box to move • Drag white corners or yellow edges to resize by touch
+              </p>
 
               {/* Mobile-friendly fine nudge pad */}
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200/80">
