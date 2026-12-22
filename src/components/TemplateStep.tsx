@@ -11,7 +11,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { CardTemplate, QrSlot, Unit } from '../../shared/types';
-import { autoDetectQrSlot } from '../lib/qrDetect';
+import { autoDetectQrSlotWithInfo } from '../lib/qrDetect';
 import { readFileAsDataUrl } from '../lib/qrImport';
 import { fromDisplayUnit, toDisplayUnit } from '../lib/units';
 
@@ -92,10 +92,14 @@ export function TemplateStep({
       const url = await readFileAsDataUrl(file);
       setImageDataUrl(url);
       if (!name.trim()) setName(file.name.replace(/\.[^.]+$/, ''));
-      const detected = await autoDetectQrSlot(url);
+      const detected = await autoDetectQrSlotWithInfo(url);
       if (detected) {
-        setQrSlot(detected);
-        onNotify('Card loaded and QR box auto-detected!');
+        setQrSlot(detected.slot);
+        onNotify(
+          detected.method === 'qr-code'
+            ? 'Card loaded — snapped exactly to the QR code!'
+            : 'Card loaded — snapped to the white QR frame!',
+        );
       } else {
         onNotify('Card loaded. Drag the blue box onto your QR area.');
       }
@@ -108,10 +112,14 @@ export function TemplateStep({
     if (!imageDataUrl) return;
     setDetecting(true);
     try {
-      const detected = await autoDetectQrSlot(imageDataUrl);
+      const detected = await autoDetectQrSlotWithInfo(imageDataUrl);
       if (detected) {
-        setQrSlot(detected);
-        onNotify('Snapped to white QR frame!');
+        setQrSlot(detected.slot);
+        onNotify(
+          detected.method === 'qr-code'
+            ? 'Snapped exactly to the QR code!'
+            : 'Snapped to the white QR frame!',
+        );
       } else {
         onNotify('Could not auto-detect clearly — drag or nudge the box manually.', 'err');
       }
