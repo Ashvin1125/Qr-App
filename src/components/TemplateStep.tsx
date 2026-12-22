@@ -1,9 +1,5 @@
 import { useRef, useState } from 'react';
 import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUp,
   Check,
   ImagePlus,
   Save,
@@ -79,7 +75,6 @@ export function TemplateStep({
   const [cornerRadiusMm, setCornerRadiusMm] = useState(activeTemplate?.cornerRadiusMm ?? 6.35);
   const [bleedMm, setBleedMm] = useState(activeTemplate?.bleedMm ?? 3.175);
   const [qrSlot, setQrSlot] = useState<QrSlot>(activeTemplate?.qrSlot ?? DEFAULT_SLOT);
-  const [nudgeStep, setNudgeStep] = useState(0.01);
   const [detecting, setDetecting] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -421,68 +416,6 @@ export function TemplateStep({
               <p className="text-center text-[11px] font-medium text-slate-500">
                 Drag inside the box to move • Drag white corners or yellow edges to resize by touch
               </p>
-
-              {/* Mobile-friendly fine nudge pad */}
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200/80">
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    aria-label="Nudge left"
-                    onClick={() => updateSlot({ x: qrSlot.x - nudgeStep })}
-                    className="rounded-lg bg-white p-2 shadow-sm ring-1 ring-slate-200 active:bg-slate-100"
-                  >
-                    <ArrowLeft className="h-4 w-4" />
-                  </button>
-                  <div className="flex flex-col gap-1.5">
-                    <button
-                      type="button"
-                      aria-label="Nudge up"
-                      onClick={() => updateSlot({ y: qrSlot.y - nudgeStep })}
-                      className="rounded-lg bg-white p-2 shadow-sm ring-1 ring-slate-200 active:bg-slate-100"
-                    >
-                      <ArrowUp className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Nudge down"
-                      onClick={() => updateSlot({ y: qrSlot.y + nudgeStep })}
-                      className="rounded-lg bg-white p-2 shadow-sm ring-1 ring-slate-200 active:bg-slate-100"
-                    >
-                      <ArrowDown className="h-4 w-4" />
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    aria-label="Nudge right"
-                    onClick={() => updateSlot({ x: qrSlot.x + nudgeStep })}
-                    className="rounded-lg bg-white p-2 shadow-sm ring-1 ring-slate-200 active:bg-slate-100"
-                  >
-                    <ArrowRight className="h-4 w-4" />
-                  </button>
-                </div>
-
-                <div className="space-y-1 text-right">
-                  <div className="text-[11px] font-medium text-slate-500">Nudge Step</div>
-                  <div className="inline-flex rounded-lg bg-white p-0.5 ring-1 ring-slate-200">
-                    {[
-                      { label: 'Fine', v: 0.004 },
-                      { label: 'Med', v: 0.015 },
-                      { label: 'Big', v: 0.04 },
-                    ].map((s) => (
-                      <button
-                        key={s.label}
-                        type="button"
-                        onClick={() => setNudgeStep(s.v)}
-                        className={`rounded-md px-2.5 py-1 text-[11px] font-semibold ${
-                          nudgeStep === s.v ? 'bg-brand-700 text-white' : 'text-slate-600'
-                        }`}
-                      >
-                        {s.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
             </div>
           )}
         </section>
